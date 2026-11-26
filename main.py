@@ -738,7 +738,9 @@ if __name__ == "__main__":
                 timeout=180,
                 allowed_tries=2,
             ),
-            "parser": "openrouter/inclusionai/ling-3.2-flash:free",
+            # ling-3.2-flash (Ant Digital) is often rate-limited upstream
+            # on the free shared pool; Nemotron Lightning was more reliable.
+            "parser": "openrouter/nvidia/nemotron-3.5-lightning:free",
         },
     )
 
@@ -789,7 +791,21 @@ if __name__ == "__main__":
             )
         )
 
-    template_bot.log_report_summary(forecast_reports)
+    # Free models are rate limited (per minute and per day), so a run can
+    # publish some forecasts and lose others. Report that honestly and keep
+    # the job green as long as at least one forecast went through; otherwise
+    # every scheduled run would show as a failed workflow.
+    try:
+        template_bot.log_report_summary(forecast_reports)
+    except RuntimeError as summary_error:
+        successes = [r for r in forecast_reports if not isinstance(r, BaseException)]
+        if not successes:
+            raise
+        print(
+            f"⚠️  Partial run: {len(successes)} forecast(s) submitted, "
+            f"{len(forecast_reports) - len(successes)} question(s) failed "
+            f"({summary_error})"
+        )
     print_run_summary_banner(
         forecast_reports,
         will_publish=publish_to_metaculus,
