@@ -728,6 +728,16 @@ if __name__ == "__main__":
                 timeout=180,
                 allowed_tries=2,
             ),
+            # Set explicitly: the template default is a SmartSearcher on
+            # "openai/gpt-4o-search-preview", which no longer exists on
+            # OpenRouter (404) and would cost money anyway. A plain LLM
+            # researcher keeps research at $0 (no live web search).
+            "researcher": GeneralLlm(
+                model="openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+                temperature=0.3,
+                timeout=180,
+                allowed_tries=2,
+            ),
             "parser": "openrouter/inclusionai/ling-3.2-flash:free",
         },
     )
