@@ -709,23 +709,27 @@ if __name__ == "__main__":
     # uncomment and edit to pin specific models.
     template_bot = FallTemplateBot2026(
         research_reports_per_question=1,
-        predictions_per_research_report=5,
+        predictions_per_research_report=1,
         use_research_summary_to_forecast=False,
         publish_reports_to_metaculus=publish_to_metaculus,
         folder_to_save_reports_to=None,
         skip_previously_forecasted_questions=True,
         extra_metadata_in_explanation=True,
-        # llms={
-        #     "default": GeneralLlm(
-        #         model="openrouter/openai/gpt-4o",
-        #         temperature=0.3,
-        #         timeout=40,
-        #         allowed_tries=2,
-        #     ),
-        #     "summarizer": "openai/gpt-4o-mini",
-        #     "researcher": "asknews/news-summaries",
-        #     "parser": "openai/gpt-4o-mini",
-        # },
+        # $0 setup: every model below is a free OpenRouter model (":free"),
+        # so running the bot costs nothing. Free models are rate limited
+        # (about 50 requests/day on an account without credits), so the bot
+        # keeps one research report and one prediction per question to cover
+        # as many questions as possible. Switch to stronger/paid models once
+        # Metaculus LLM credits arrive.
+        llms={
+            "default": GeneralLlm(
+                model="openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+                temperature=0.3,
+                timeout=180,
+                allowed_tries=2,
+            ),
+            "parser": "openrouter/inclusionai/ling-3.2-flash:free",
+        },
     )
 
     # Per-mode tournament URL shown in the summary banner footer. These
