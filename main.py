@@ -741,6 +741,10 @@ if __name__ == "__main__":
             # ling-3.2-flash (Ant Digital) is often rate-limited upstream
             # on the free shared pool; Nemotron Lightning was more reliable.
             "parser": "openrouter/nvidia/nemotron-3.5-lightning:free",
+            # Set explicitly: without it the template default is
+            # "openrouter/openai/gpt-4o-mini" (paid), which logs a warning
+            # and would bill the account. Same free model as the parser.
+            "summarizer": "openrouter/nvidia/nemotron-3.5-lightning:free",
         },
     )
 
