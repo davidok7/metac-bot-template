@@ -28,6 +28,13 @@ jobs:
           version: "0.13.1"
       - name: Install dependencies
         run: uv sync --locked
+      - name: Write the Vertex AI service account
+        env:
+          GCP_VERTEX_SA_JSON: ${{ secrets.GCP_VERTEX_SA_JSON }}
+        run: |
+          umask 077
+          printf '%s' "$GCP_VERTEX_SA_JSON" > "$RUNNER_TEMP/gcp-vertex-sa.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/gcp-vertex-sa.json" >> "$GITHUB_ENV"
       - name: Run bot
         run: |
           uv run python main.py
@@ -35,6 +42,8 @@ jobs:
         # Store under Settings --> Secrets and variables --> Actions
         env:
           METACULUS_TOKEN: ${{ secrets.METACULUS_TOKEN }} # replace this with the name of the variable under which you stored your own Metaculus token
+          VERTEXAI_PROJECT: project-829f447f-c997-4beb-9f5
+          VERTEXAI_LOCATION: global
           PERPLEXITY_API_KEY: ${{ secrets.PERPLEXITY_API_KEY }}
           EXA_API_KEY: ${{ secrets.EXA_API_KEY }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
