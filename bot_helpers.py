@@ -70,12 +70,21 @@ def check_environment(strict: bool = True) -> None:
 
     has_llm_key = any(
         _is_real_env(k)
-        for k in ("OPENROUTER_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY")
+        for k in (
+            "OPENROUTER_API_KEY",
+            "OPENAI_API_KEY",
+            "ANTHROPIC_API_KEY",
+            "GEMINI_API_KEY",
+            # Vertex AI: a service-account JSON path plus the project it bills.
+            "GOOGLE_APPLICATION_CREDENTIALS",
+        )
     )
     if not has_llm_key:
         problems.append(
-            "No LLM key set. Set OPENROUTER_API_KEY, OPENAI_API_KEY or "
-            "ANTHROPIC_API_KEY (free OpenRouter credits: "
+            "No LLM key set. Set GOOGLE_APPLICATION_CREDENTIALS (Vertex AI "
+            "service account) with VERTEXAI_PROJECT, or one of "
+            "OPENROUTER_API_KEY / OPENAI_API_KEY / ANTHROPIC_API_KEY / "
+            "GEMINI_API_KEY (free OpenRouter credits: "
             "https://forms.gle/aQdYMq9Pisrf1v7d8). The Metaculus LLM proxy that "
             "the bot used to fall back to is no longer available."
         )

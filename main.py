@@ -1,6 +1,7 @@
 import argparse
 import asyncio
 import logging
+import os
 from datetime import datetime, timezone
 from typing import Literal
 
@@ -43,6 +44,17 @@ from forecasting_tools import (
 
 dotenv.load_dotenv()
 logger = logging.getLogger(__name__)
+
+# Vertex AI settings for the Gemini models below. Both are read from the
+# environment so the same code runs locally and in GitHub Actions:
+#   VERTEXAI_PROJECT   the Google Cloud project (project-829f447f-c997-4beb-9f5)
+#   VERTEXAI_LOCATION  "global" -- the Gemini 3.x/4 models on this project are
+#                      served from the global endpoint; regional endpoints
+#                      return 404 for them
+# Credentials come from GOOGLE_APPLICATION_CREDENTIALS (a service-account JSON
+# path) or from application default credentials, handled by litellm/google-auth.
+VERTEX_PROJECT = os.getenv("VERTEXAI_PROJECT", "")
+VERTEX_LOCATION = os.getenv("VERTEXAI_LOCATION", "global")
 
 
 class FallTemplateBot2026(ForecastBot):
@@ -709,42 +721,72 @@ if __name__ == "__main__":
     # uncomment and edit to pin specific models.
     template_bot = FallTemplateBot2026(
         research_reports_per_question=1,
-        predictions_per_research_report=1,
+        # Ensemble: 5 independent forecasts per question, aggregated by
+        # forecasting-tools into one distribution. Opened up from 1 (the $0
+        # OpenRouter-era setting) because the Vertex AI credit covers it; see
+        # the cost note below.
+        predictions_per_research_report=5,
         use_research_summary_to_forecast=False,
         publish_reports_to_metaculus=publish_to_metaculus,
         folder_to_save_reports_to=None,
         skip_previously_forecasted_questions=True,
         extra_metadata_in_explanation=True,
-        # $0 setup: every model below is a free OpenRouter model (":free"),
-        # so running the bot costs nothing. Free models are rate limited
-        # (about 50 requests/day on an account without credits), so the bot
-        # keeps one research report and one prediction per question to cover
-        # as many questions as possible. Switch to stronger/paid models once
-        # Metaculus LLM credits arrive.
+        # Models run on Vertex AI with the project's credit (not the Gemini
+        # API free tier), billed per token to the Google Cloud project:
+        #   gemini-3.1-pro-preview  $2 / 1M input, $12 / 1M output (<=200k ctx)
+        #   gemini-3.8-flash        $0.75 / 1M input, $3.75 / 1M output
+        #                           (promotional through 2026-12-31, then
+        #                            $1.50 / $7.50)
+        # Thinking tokens are billed as output. `reasoning_effort` is mapped by
+        # litellm onto Gemini's thinking level, so the forecasting call thinks
+        # hard while research and parsing stay cheap.
+        # The Gemini 4 family (gemini-4-carbon / -neon / -hydrogen) is the
+        # newest tier but returns 429 RESOURCE_EXHAUSTED on this project, so
+        # 3.1 Pro preview is the strongest model that actually answers.
         llms={
             "default": GeneralLlm(
-                model="openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+                model="vertex_ai/gemini-3.1-pro-preview",
                 temperature=0.3,
-                timeout=180,
-                allowed_tries=2,
+                timeout=600,
+                allowed_tries=4,
+                reasoning_effort="high",
+                vertex_project=VERTEX_PROJECT,
+                vertex_location=VERTEX_LOCATION,
             ),
-            # Set explicitly: the template default is a SmartSearcher on
-            # "openai/gpt-4o-search-preview", which no longer exists on
-            # OpenRouter (404) and would cost money anyway. A plain LLM
-            # researcher keeps research at $0 (no live web search).
+            # Plain LLM researcher (no live web search): the template default
+            # is a SmartSearcher on "openai/gpt-4o-search-preview", which no
+            # longer exists (404) and is not on Vertex AI.
             "researcher": GeneralLlm(
-                model="openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+                model="vertex_ai/gemini-3.1-pro-preview",
                 temperature=0.3,
-                timeout=180,
-                allowed_tries=2,
+                timeout=600,
+                allowed_tries=4,
+                reasoning_effort="low",
+                vertex_project=VERTEX_PROJECT,
+                vertex_location=VERTEX_LOCATION,
             ),
-            # ling-3.2-flash (Ant Digital) is often rate-limited upstream
-            # on the free shared pool; Nemotron Lightning was more reliable.
-            "parser": "openrouter/nvidia/nemotron-3.5-lightning:free",
+            # Parsing/structuring is mechanical: flash is enough and fast.
+            "parser": GeneralLlm(
+                model="vertex_ai/gemini-3.8-flash",
+                temperature=0.3,
+                timeout=300,
+                allowed_tries=4,
+                reasoning_effort="low",
+                vertex_project=VERTEX_PROJECT,
+                vertex_location=VERTEX_LOCATION,
+            ),
             # Set explicitly: without it the template default is
             # "openrouter/openai/gpt-4o-mini" (paid), which logs a warning
-            # and would bill the account. Same free model as the parser.
-            "summarizer": "openrouter/nvidia/nemotron-3.5-lightning:free",
+            # and would bill a provider we do not use.
+            "summarizer": GeneralLlm(
+                model="vertex_ai/gemini-3.8-flash",
+                temperature=0.3,
+                timeout=300,
+                allowed_tries=4,
+                reasoning_effort="low",
+                vertex_project=VERTEX_PROJECT,
+                vertex_location=VERTEX_LOCATION,
+            ),
         },
     )
 

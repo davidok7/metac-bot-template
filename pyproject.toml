@@ -13,6 +13,8 @@ dependencies = [
     "openai>=2.0.0,<3",
     "python-dotenv>=1.0.1,<2",
     "forecasting-tools>=0.2.90,<0.4.0",
+    # Needed by litellm to authenticate to Vertex AI (the Gemini models below).
+    "google-auth>=2.40,<3",
 ]
 
 [dependency-groups]
